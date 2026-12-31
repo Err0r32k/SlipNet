@@ -128,14 +128,33 @@ class ProxyWebSocket(
             ?: throw RuntimeException("WebSocket server closed connection without response")
         Log.d(TAG, "RX: $statusLine")
 
-        if (!statusLine.contains("101")) {
+        if (!statusLine.matches(Regex("HTTP/1\\.[01] 101(?: .*)?", RegexOption.IGNORE_CASE))) {
             throw RuntimeException("WebSocket upgrade failed: $statusLine")
         }
-        // Consume response headers
+        // Read and validate the RFC 6455 handshake response. A 101 from an
+        // unrelated proxy page is not enough to safely start SSH framing.
+        val responseHeaders = linkedMapOf<String, String>()
         while (true) {
-            val line = readLine(rawIn) ?: break
+            val line = readLine(rawIn) ?: throw RuntimeException("WebSocket response ended before headers completed")
             if (line.isEmpty()) break
+            val separator = line.indexOf(':')
+            if (separator > 0) {
+                responseHeaders[line.substring(0, separator).trim().lowercase()] =
+                    line.substring(separator + 1).trim()
+            }
             Log.d(TAG, "RX header: $line")
+        }
+        val accept = responseHeaders["sec-websocket-accept"]
+        val expectedAccept = websocketAccept(wsKey)
+        if (accept != expectedAccept) {
+            throw RuntimeException("Invalid WebSocket handshake: Sec-WebSocket-Accept mismatch")
+        }
+        if (!responseHeaders["upgrade"].orEmpty().equals("websocket", ignoreCase = true)) {
+            throw RuntimeException("Invalid WebSocket handshake: missing Upgrade: websocket response")
+        }
+        if (!responseHeaders["connection"].orEmpty().split(',')
+                .any { it.trim().equals("upgrade", ignoreCase = true) }) {
+            throw RuntimeException("Invalid WebSocket handshake: missing Connection: Upgrade response")
         }
 
         Log.i(TAG, "WebSocket connection established")
@@ -191,6 +210,12 @@ class ProxyWebSocket(
             headers += "\r\nSec-WebSocket-Version: $WS_VERSION"
         }
         return headers + "\r\n\r\n"
+    }
+
+    private fun websocketAccept(key: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-1")
+            .digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray(Charsets.US_ASCII))
+        return android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP)
     }
 
     private fun generateWebSocketKey(): String {
