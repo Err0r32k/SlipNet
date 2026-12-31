@@ -174,8 +174,14 @@ class ProxyWebSocket(
         if (!request.contains("Upgrade: websocket", ignoreCase = true)) {
             throw IllegalArgumentException("Custom payload must include 'Upgrade: websocket'")
         }
-        if (!request.contains("Connection: Upgrade", ignoreCase = true)) {
-            throw IllegalArgumentException("Custom payload must include 'Connection: Upgrade'")
+        val connectionHeader = request.lineSequence()
+            .firstOrNull { it.startsWith("Connection:", ignoreCase = true) }
+        val requestsUpgrade = connectionHeader
+            ?.substringAfter(':')
+            ?.split(',')
+            ?.any { it.trim().equals("Upgrade", ignoreCase = true) } == true
+        if (!requestsUpgrade) {
+            throw IllegalArgumentException("Custom payload Connection header must include Upgrade")
         }
         var headers = request
         if (!headers.contains("Sec-WebSocket-Key:", ignoreCase = true)) {
