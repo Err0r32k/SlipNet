@@ -2,6 +2,8 @@ name: APK Build
 
 on:
   push:
+    branches:
+      - 'feature/http-proxy-custom-payload'
     tags:
       - 'v*'
   workflow_dispatch:
