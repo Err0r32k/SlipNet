@@ -3075,7 +3075,7 @@ fun EditProfileScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("TLS after CONNECT", style = MaterialTheme.typography.bodyMedium)
+                                Text(if (uiState.sshPayload.isBlank()) "TLS after CONNECT" else "TLS to Proxy (HTTPS)", style = MaterialTheme.typography.bodyMedium)
                                 Switch(
                                     checked = uiState.sshTlsEnabled,
                                     onCheckedChange = { viewModel.updateSshTlsEnabled(it) }
