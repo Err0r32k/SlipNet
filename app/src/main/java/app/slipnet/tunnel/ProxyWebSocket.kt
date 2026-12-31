@@ -145,7 +145,12 @@ class ProxyWebSocket(
             Log.d(TAG, "RX header: $line")
         }
         val accept = responseHeaders["sec-websocket-accept"]
-        val expectedAccept = websocketAccept(wsKey)
+        val handshakeKey = upgradeReq.lineSequence()
+            .firstOrNull { it.startsWith("Sec-WebSocket-Key:", ignoreCase = true) }
+            ?.substringAfter(':')
+            ?.trim()
+            ?: wsKey
+        val expectedAccept = websocketAccept(handshakeKey)
         if (accept != expectedAccept) {
             throw RuntimeException("Invalid WebSocket handshake: Sec-WebSocket-Accept mismatch")
         }
